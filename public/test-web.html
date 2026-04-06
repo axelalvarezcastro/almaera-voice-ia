@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voice AI — Test Web Transport</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 32px 16px; }
+  h1 { font-size: 1.4rem; font-weight: 600; margin-bottom: 8px; color: #fff; }
+  .subtitle { font-size: 0.85rem; color: #64748b; margin-bottom: 32px; }
+
+  .card { background: #1e2130; border: 1px solid #2d3148; border-radius: 12px; padding: 24px; width: 100%; max-width: 620px; margin-bottom: 16px; }
+  .card h2 { font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: #64748b; margin-bottom: 16px; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .form-grid .full { grid-column: 1 / -1; }
+  label { display: block; font-size: 0.75rem; color: #94a3b8; margin-bottom: 4px; }
+  input { width: 100%; background: #0f1117; border: 1px solid #2d3148; border-radius: 8px; padding: 8px 10px; color: #e2e8f0; font-size: 0.85rem; outline: none; }
+  input:focus { border-color: #6366f1; }
+
+  .actions { display: flex; gap: 10px; margin-top: 16px; }
+  button { flex: 1; padding: 10px 16px; border-radius: 8px; border: none; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: opacity .15s; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  #btnStart { background: #6366f1; color: #fff; }
+  #btnStop  { background: #ef4444; color: #fff; }
+  #btnStart:hover:not(:disabled) { opacity: .85; }
+  #btnStop:hover:not(:disabled)  { opacity: .85; }
+
+  .status-bar { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; margin-top: 14px; color: #64748b; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #374151; flex-shrink: 0; }
+  .dot.idle     { background: #374151; }
+  .dot.connect  { background: #f59e0b; animation: pulse 1s infinite; }
+  .dot.active   { background: #22c55e; animation: pulse 1.5s infinite; }
+  .dot.ended    { background: #ef4444; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.4; } }
+
+  .transcript { min-height: 200px; max-height: 350px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+  .msg { padding: 8px 12px; border-radius: 8px; font-size: 0.85rem; line-height: 1.45; max-width: 85%; }
+  .msg.ai   { background: #1a1f35; border: 1px solid #2d3148; align-self: flex-start; color: #c4b5fd; }
+  .msg.user { background: #1e3a5f; border: 1px solid #1e4976; align-self: flex-end; color: #93c5fd; }
+  .msg.sys  { background: transparent; border: none; align-self: center; color: #475569; font-size: 0.75rem; font-style: italic; }
+  .msg .speaker { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 3px; opacity: .6; }
+
+  .events { min-height: 80px; max-height: 160px; overflow-y: auto; font-size: 0.75rem; font-family: monospace; color: #475569; display: flex; flex-direction: column; gap: 2px; }
+  .event-line { padding: 2px 0; border-bottom: 1px solid #1e2130; }
+  .event-line .ts { color: #334155; margin-right: 6px; }
+  .event-line .tag { padding: 1px 5px; border-radius: 3px; font-size: 0.65rem; margin-right: 5px; }
+  .tag-ws   { background:#1e3a5f; color:#60a5fa; }
+  .tag-ev   { background:#1a2e1a; color:#4ade80; }
+  .tag-err  { background:#3b1f1f; color:#f87171; }
+  .tag-audio { background:#2a1f3b; color:#c4b5fd; }
+
+  .meter-wrap { display:flex; align-items:center; gap:8px; margin-top:10px; }
+  .meter-label { font-size:0.72rem; color:#64748b; width:50px; flex-shrink:0; }
+  .meter { flex:1; height:6px; background:#1e2130; border-radius:3px; overflow:hidden; }
+  .meter-bar { height:100%; border-radius:3px; width:0%; transition:width .1s; }
+  .meter-mic  .meter-bar { background:#6366f1; }
+  .meter-spk  .meter-bar { background:#22c55e; }
+
+  ::-webkit-scrollbar { width:5px; } ::-webkit-scrollbar-track { background:#0f1117; } ::-webkit-scrollbar-thumb { background:#2d3148; border-radius:3px; }
+</style>
+</head>
+<body>
+
+<h1>Voice AI — Web Transport Test</h1>
+<p class="subtitle">Conecta directamente al agente vía WebSocket (sin Twilio)</p>
+
+<!-- CONFIGURACIÓN -->
+<div class="card">
+  <h2>Configuración de sesión</h2>
+  <div class="form-grid">
+    <div>
+      <label>Nombre</label>
+      <input id="firstName" value="Juan" />
+    </div>
+    <div>
+      <label>Apellido</label>
+      <input id="lastName" value="Pérez" />
+    </div>
+    <div>
+      <label>Contact ID (GHL)</label>
+      <input id="contactId" value="test-contact-001" />
+    </div>
+    <div>
+      <label>Calendar ID (GHL)</label>
+      <input id="calendarId" value="HKn0muHuivPUTPXMGVxO" />
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="btnStart" onclick="startCall()">Iniciar sesión</button>
+    <button id="btnStop" onclick="stopCall()" disabled>Colgar</button>
+  </div>
+
+  <div class="status-bar">
+    <div class="dot idle" id="statusDot"></div>
+    <span id="statusText">Listo para conectar</span>
+  </div>
+
+  <div class="meter-wrap">
+    <span class="meter-label">Micrófono</span>
+    <div class="meter meter-mic"><div class="meter-bar" id="micBar"></div></div>
+  </div>
+  <div class="meter-wrap">
+    <span class="meter-label">Altavoz</span>
+    <div class="meter meter-spk"><div class="meter-bar" id="spkBar"></div></div>
+  </div>
+</div>
+
+<!-- TRANSCRIPCIÓN -->
+<div class="card">
+  <h2>Transcripción</h2>
+  <div class="transcript" id="transcript">
+    <div class="msg sys">La conversación aparecerá aquí…</div>
+  </div>
+</div>
+
+<!-- EVENTOS -->
+<div class="card">
+  <h2>Eventos del servidor</h2>
+  <div class="events" id="events"></div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────
+// ESTADO GLOBAL
+// ─────────────────────────────────────────────────────────
+let ws             = null;
+let sessionId      = null;
+let audioCtx       = null;
+let micStream      = null;
+let processorNode  = null;
+let playQueue      = [];       // AudioBuffer[]
+let isPlaying      = false;
+let interrupted    = false;
+let currentSource  = null;
+
+const SAMPLE_RATE  = 24000;   // OpenAI Realtime espera 24kHz
+const CHUNK_MS     = 100;     // Enviar audio cada 100ms
+const CHUNK_FRAMES = SAMPLE_RATE * CHUNK_MS / 1000;  // 2400 frames
+
+// ─────────────────────────────────────────────────────────
+// UI HELPERS
+// ─────────────────────────────────────────────────────────
+function setStatus(state, text) {
+  const dot = document.getElementById('statusDot');
+  dot.className = 'dot ' + state;
+  document.getElementById('statusText').textContent = text;
+}
+
+function addTranscript(role, text) {
+  const el = document.getElementById('transcript');
+  // Quitar placeholder
+  if (el.querySelector('.msg.sys')) el.innerHTML = '';
+
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  if (role !== 'sys') {
+    const speaker = document.createElement('div');
+    speaker.className = 'speaker';
+    speaker.textContent = role === 'ai' ? 'Isabelle' : 'Tú';
+    div.appendChild(speaker);
+  }
+  const content = document.createElement('span');
+  content.textContent = text;
+  div.appendChild(content);
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+  return div;
+}
+
+function logEvent(tag, tagClass, text) {
+  const el = document.getElementById('events');
+  const line = document.createElement('div');
+  line.className = 'event-line';
+  const ts   = new Date().toISOString().slice(11, 23);
+  line.innerHTML = `<span class="ts">${ts}</span><span class="tag ${tagClass}">${tag}</span>${text}`;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+
+function setMicLevel(v)  { document.getElementById('micBar').style.width = Math.min(100, v * 100) + '%'; }
+function setSpkLevel(v)  { document.getElementById('spkBar').style.width = Math.min(100, v * 100) + '%'; }
+
+// ─────────────────────────────────────────────────────────
+// FLUJO PRINCIPAL
+// ─────────────────────────────────────────────────────────
+async function startCall() {
+  document.getElementById('btnStart').disabled = true;
+  setStatus('connect', 'Creando sesión…');
+
+  const contactData = {
+    first_name:      document.getElementById('firstName').value,
+    last_name:       document.getElementById('lastName').value,
+    contact_id:      document.getElementById('contactId').value,
+    calendar_id:     document.getElementById('calendarId').value,
+    project_name:    'Urbano Park',
+    offer_type:      'departamento',
+    campaign_source: 'web-test'
+  };
+
+  // 1. Crear sesión vía HTTP
+  let sid;
+  try {
+    const res = await fetch(`/web-call`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(contactData)
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    sid = data.sessionId;
+    sessionId = sid;
+    logEvent('WS', 'tag-ws', `Sesión creada: ${sid}`);
+  } catch (err) {
+    logEvent('ERR', 'tag-err', `Error creando sesión: ${err.message}`);
+    setStatus('ended', 'Error al crear sesión');
+    document.getElementById('btnStart').disabled = false;
+    return;
+  }
+
+  // 2. Conectar WebSocket
+  ws = new WebSocket(`/atempo-stream?session=${sid}`);
+  setStatus('connect', 'Conectando WebSocket…');
+
+  ws.onopen = async () => {
+    logEvent('WS', 'tag-ws', 'WebSocket abierto');
+    setStatus('active', 'Conectado — iniciando micrófono…');
+    try {
+      await startMicrophone();
+      setStatus('active', 'En llamada');
+      document.getElementById('btnStop').disabled = false;
+    } catch (err) {
+      logEvent('ERR', 'tag-err', `Error iniciando micrófono: ${err.message}`);
+      setStatus('ended', 'Error de micrófono');
+      cleanup();
+    }
+  };
+
+  ws.onmessage = (event) => {
+    handleServerMessage(JSON.parse(event.data));
+  };
+
+  ws.onclose = () => {
+    logEvent('WS', 'tag-ws', 'WebSocket cerrado');
+    cleanup();
+  };
+
+  ws.onerror = (err) => {
+    logEvent('ERR', 'tag-err', 'Error WebSocket');
+    console.error(err);
+  };
+}
+
+function stopCall() {
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'stop' }));
+    logEvent('WS', 'tag-ws', 'Enviado: stop');
+  }
+  cleanup();
+}
+
+function cleanup() {
+  stopMicrophone();
+  stopPlayback();
+  if (ws) { try { ws.close(); } catch {} ws = null; }
+  setStatus('ended', 'Llamada terminada');
+  document.getElementById('btnStart').disabled = false;
+  document.getElementById('btnStop').disabled  = true;
+  setMicLevel(0);
+  setSpkLevel(0);
+}
+
+// ─────────────────────────────────────────────────────────
+// MANEJO DE MENSAJES DEL SERVIDOR
+// ─────────────────────────────────────────────────────────
+let aiMsgEl = null;  // Para acumular transcript_delta
+
+function handleServerMessage(msg) {
+  switch (msg.type) {
+
+    case 'audio':
+      logEvent('AUDIO', 'tag-audio', `chunk (${msg.data?.length ?? 0} chars b64)`);
+      enqueueAudio(msg.data);
+      break;
+
+    case 'interrupt':
+      logEvent('EV', 'tag-ev', 'interrupt — vaciando cola de audio');
+      interrupted = true;
+      stopPlayback();
+      interrupted = false;
+      break;
+
+    case 'end_call':
+      logEvent('EV', 'tag-ev', 'Llamada terminada por el servidor');
+      addTranscript('sys', '— Llamada finalizada —');
+      cleanup();
+      break;
+
+    case 'ai_response_start':
+      logEvent('EV', 'tag-ev', 'AI empieza a responder');
+      aiMsgEl = null;  // Nueva respuesta
+      break;
+
+    case 'ai_response_done':
+      logEvent('EV', 'tag-ev', 'AI terminó de responder');
+      aiMsgEl = null;
+      break;
+
+    case 'transcript_delta':
+      // Texto parcial de la respuesta de AI — acumular en el mismo bubble
+      if (!aiMsgEl) {
+        aiMsgEl = addTranscript('ai', '');
+      }
+      aiMsgEl.querySelector('span').textContent += msg.text || '';
+      document.getElementById('transcript').scrollTop = 9999;
+      break;
+
+    case 'user_transcript':
+      logEvent('EV', 'tag-ev', `Usuario: "${msg.text}"`);
+      addTranscript('user', msg.text);
+      aiMsgEl = null;
+      break;
+
+    case 'slots_data':
+      logEvent('EV', 'tag-ev', `Slots recibidos — esta semana: ${msg.thisWeek?.length ?? 0}, resto: ${msg.rest?.length ?? 0}`);
+      break;
+
+    case 'checking_availability':
+      logEvent('EV', 'tag-ev', 'Verificando disponibilidad del slot…');
+      break;
+
+    case 'appointment_booked':
+      logEvent('EV', 'tag-ev', `✅ Cita agendada: ${msg.slotFormatted}`);
+      addTranscript('sys', `Cita confirmada: ${msg.slotFormatted}`);
+      break;
+
+    case 'appointment_error':
+      logEvent('ERR', 'tag-err', `Error al agendar: ${msg.error}`);
+      break;
+
+    default:
+      logEvent('EV', 'tag-ev', `tipo desconocido: ${msg.type}`);
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+// MICRÓFONO — captura PCM16 y envía al WS
+// ─────────────────────────────────────────────────────────
+async function startMicrophone() {
+  micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+  audioCtx  = new AudioContext({ sampleRate: SAMPLE_RATE });
+
+  const source   = audioCtx.createMediaStreamSource(micStream);
+  processorNode  = audioCtx.createScriptProcessor(4096, 1, 1);  // Debe ser potencia de 2
+
+  let pcmBuffer = new Int16Array(0);
+
+  let audioSentCount = 0;
+  processorNode.onaudioprocess = (e) => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+    const float32 = e.inputBuffer.getChannelData(0);
+
+    // Nivel de micrófono (RMS)
+    const rms = Math.sqrt(float32.reduce((s, v) => s + v * v, 0) / float32.length);
+    setMicLevel(rms * 6);
+
+    // Convertir Float32 → Int16
+    const pcm16 = floatToPCM16(float32);
+
+    // Acumular y enviar en chunks
+    const combined = new Int16Array(pcmBuffer.length + pcm16.length);
+    combined.set(pcmBuffer);
+    combined.set(pcm16, pcmBuffer.length);
+    pcmBuffer = combined;
+
+    // Enviar todos los chunks disponibles (evita acumulación de delay)
+    while (pcmBuffer.length >= CHUNK_FRAMES) {
+      const toSend = pcmBuffer.slice(0, CHUNK_FRAMES);
+      pcmBuffer    = pcmBuffer.slice(CHUNK_FRAMES);
+      const b64    = int16ToBase64(toSend);
+      ws.send(JSON.stringify({ type: 'audio', data: b64 }));
+      audioSentCount++;
+      if (audioSentCount === 1 || audioSentCount % 50 === 0) {
+        logEvent('EV', 'tag-ev', `📤 audio enviado al server (#${audioSentCount})`);
+      }
+    }
+  };
+
+  source.connect(processorNode);
+  processorNode.connect(audioCtx.destination);
+  logEvent('EV', 'tag-ev', `Micrófono iniciado (${SAMPLE_RATE}Hz PCM16)`);
+}
+
+function stopMicrophone() {
+  if (processorNode) { try { processorNode.disconnect(); } catch {} processorNode = null; }
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+  if (audioCtx) { try { audioCtx.close(); } catch {} audioCtx = null; }
+}
+
+// ─────────────────────────────────────────────────────────
+// REPRODUCCIÓN DE AUDIO — cola de AudioBuffer
+// ─────────────────────────────────────────────────────────
+function enqueueAudio(b64) {
+  if (interrupted) return;
+
+  // Necesitamos un AudioContext para reproducir (puede ser diferente al de captura)
+  if (!audioCtx) audioCtx = new AudioContext({ sampleRate: SAMPLE_RATE });
+
+  const pcm16   = base64ToInt16(b64);
+  const float32 = pcm16ToFloat(pcm16);
+  const buffer  = audioCtx.createBuffer(1, float32.length, SAMPLE_RATE);
+  buffer.copyToChannel(float32, 0);
+
+  playQueue.push(buffer);
+  if (!isPlaying) playNext();
+}
+
+function playNext() {
+  if (interrupted || playQueue.length === 0) {
+    isPlaying = false;
+    setSpkLevel(0);
+    return;
+  }
+  isPlaying = true;
+  const buffer = playQueue.shift();
+  currentSource = audioCtx.createBufferSource();
+  currentSource.buffer = buffer;
+  currentSource.connect(audioCtx.destination);
+
+  // Nivel de altavoz (máx amplitud)
+  const data = buffer.getChannelData(0);
+  const peak = data.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  setSpkLevel(peak * 3);
+
+  currentSource.onended = () => playNext();
+  currentSource.start();
+}
+
+function stopPlayback() {
+  playQueue = [];
+  if (currentSource) {
+    try { currentSource.stop(); } catch {}
+    currentSource = null;
+  }
+  isPlaying = false;
+  setSpkLevel(0);
+}
+
+// ─────────────────────────────────────────────────────────
+// CONVERSIONES DE AUDIO
+// ─────────────────────────────────────────────────────────
+function floatToPCM16(float32) {
+  const out = new Int16Array(float32.length);
+  for (let i = 0; i < float32.length; i++) {
+    const s = Math.max(-1, Math.min(1, float32[i]));
+    out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+  return out;
+}
+
+function pcm16ToFloat(int16) {
+  const out = new Float32Array(int16.length);
+  for (let i = 0; i < int16.length; i++) {
+    out[i] = int16[i] / (int16[i] < 0 ? 0x8000 : 0x7fff);
+  }
+  return out;
+}
+
+function int16ToBase64(int16) {
+  const bytes = new Uint8Array(int16.buffer);
+  let binary  = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+function base64ToInt16(b64) {
+  const binary = atob(b64);
+  const bytes  = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Int16Array(bytes.buffer);
+}
+</script>
+</body>
+</html>

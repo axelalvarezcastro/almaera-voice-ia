@@ -1,0 +1,20 @@
+{
+  "name": "voice-ai-platform",
+  "version": "2.0.0",
+  "description": "Plataforma modular de llamadas con IA — Urbano Park",
+  "type": "module",
+  "main": "src/server/index.js",
+  "scripts": {
+    "start": "node src/server/index.js",
+    "dev": "NODE_ENV=development node --watch src/server/index.js",
+    "prod": "NODE_ENV=production node src/server/index.js"
+  },
+  "dependencies": {
+    "@fastify/formbody": "^7.4.0",
+    "@fastify/websocket": "^8.3.1",
+    "dotenv": "^16.4.5",
+    "fastify": "^4.26.2",
+    "twilio": "^5.3.4",
+    "ws": "^8.17.0"
+  }
+}
